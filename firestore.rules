@@ -1,0 +1,133 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(roomId) {
+      return roomId is string && roomId.size() == 6 && roomId.matches('^[A-Z0-9]{6}$');
+    }
+
+    // Strictly a single predefined administrator via Email/Password authentication
+    function isVerifiedAdmin() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'madugulasashikiran1437@gmail.com';
+    }
+
+    function isRoomMember(roomId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/rooms/$(roomId)/players/$(request.auth.uid));
+    }
+
+    // Public room metadata: readable ONLY by current members of that room or verified admin.
+    // All writes are strictly server-authoritative via Express + firebase-admin.
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidRoomCode(roomId) && (isRoomMember(roomId) || isVerifiedAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+
+      // Room password hashes and next-round manual assignment config: strictly server-only
+      match /roomSecrets/{secretId} {
+        allow read, write: if false;
+      }
+
+      // Public player roster inside a room: readable only by room members
+      match /players/{uid} {
+        allow get: if isSignedIn() && isValidRoomCode(roomId) && isValidId(uid) && isRoomMember(roomId);
+        allow list: if isSignedIn() && isValidRoomCode(roomId) && isRoomMember(roomId);
+        allow create, update, delete: if false;
+      }
+
+      // In-game room chat messages: readable ONLY by current members of that room.
+      // All writes are strictly server-authoritative via Express /api/rooms/:roomCode/chat.
+      match /chatMessages/{messageId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomId) && isValidId(messageId) && isRoomMember(roomId);
+        allow list: if isSignedIn() && isValidRoomCode(roomId) && isRoomMember(roomId);
+        allow create, update, delete: if false;
+      }
+
+      // Public round state: readable only by room members via explicit document ID
+      match /rounds/{roundId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomId) && isValidId(roundId) && isRoomMember(roomId);
+        allow list: if false;
+        allow create, update, delete: if false;
+
+        // Private character reveal: strictly readable ONLY by the owning player's UID.
+        // Neither the host nor any other player can read or list privateRoles.
+        match /privateRoles/{uid} {
+          allow get: if isSignedIn()
+            && isValidRoomCode(roomId)
+            && isValidId(roundId)
+            && isValidId(uid)
+            && request.auth.uid == uid
+            && isRoomMember(roomId);
+          allow list: if false;
+          allow create, update, delete: if false;
+        }
+
+        // Hidden deck & SITA/RAM assignments: zero client access
+        match /serverSecrets/{secretId} {
+          allow read, write: if false;
+        }
+      }
+    }
+
+    // Characters roster: managed and served through Express /api/characters & /api/admin/characters
+    match /characters/{characterId} {
+      allow get: if isSignedIn() && isValidId(characterId) && isVerifiedAdmin();
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Legacy multi-admin collection: completely locked down (single-admin email enforced on backend)
+    match /admins/{uid} {
+      allow read, write: if false;
+    }
+
+    // Game summaries & round history: served through paginated Express APIs
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidRoomCode(gameId) && isVerifiedAdmin();
+      allow list: if false;
+      allow create, update, delete: if false;
+
+      match /roundHistory/{roundId} {
+        allow get: if isSignedIn() && isValidRoomCode(gameId) && isValidId(roundId) && isVerifiedAdmin();
+        allow list: if false;
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Immutable admin audit logs: strictly server-only
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    // Server secrets: strictly server-only
+    match /adminSecrets/{secretId} {
+      allow read, write: if false;
+    }
+
+    // Global non-PII game settings (audio configuration):
+    // Readable by signed-in players/admins via explicit doc get for real-time sync;
+    // strictly writable ONLY on the server after admin authorization.
+    match /appSettings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'audio';
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

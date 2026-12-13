@@ -1,0 +1,702 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Public multiplayer game room metadata and lifecycle status. Never stores hidden role assignments.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "Unique 6-character alphanumeric room code."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the current room host."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Display name of the current host."
+        },
+        "capacity": {
+          "type": "integer",
+          "description": "Host-chosen player capacity (minimum 4, no fixed application upper cap)."
+        },
+        "playerCount": {
+          "type": "integer",
+          "description": "Current number of joined players in the room."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "ended"],
+          "description": "Overall lifecycle status of the room."
+        },
+        "currentRoundId": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ID of the active or most recent round document."
+        },
+        "roundCount": {
+          "type": "integer",
+          "description": "Total number of rounds started in this room."
+        },
+        "targetRounds": {
+          "type": "integer",
+          "description": "Host-configured target number of rounds for this room (1 to 100)."
+        },
+        "completedRounds": {
+          "type": "integer",
+          "description": "Total number of rounds completed so far in this room."
+        },
+        "hasPassword": {
+          "type": "boolean",
+          "description": "Whether the room requires a password to join."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Optional room settings such as card selection timer and sound default."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of the latest room update."
+        }
+      },
+      "required": [
+        "roomCode",
+        "hostUid",
+        "hostName",
+        "capacity",
+        "playerCount",
+        "status",
+        "roundCount",
+        "hasPassword",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomSecret": {
+      "title": "RoomSecret",
+      "description": "Server-only room secrets such as salted room password hash. Inaccessible to all client SDKs.",
+      "type": "object",
+      "properties": {
+        "passwordHash": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "passwordSalt": {
+          "type": "string",
+          "maxLength": 128
+        }
+      }
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Public player profile and cumulative score inside a room. Never stores private character assignments.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "normalizedName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarSeed": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "totalPoints": {
+          "type": "integer"
+        },
+        "isHost": {
+          "type": "boolean"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "normalizedName",
+        "totalPoints",
+        "isHost",
+        "connected",
+        "joinedAt"
+      ]
+    },
+    "Round": {
+      "title": "Round",
+      "description": "Public state of a single round. Only reveals RAM after card selection and reveals all characters after guessing completes.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "roundNumber": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["selecting", "ram_announced", "guessing", "result"]
+        },
+        "pickingOrder": {
+          "type": "array"
+        },
+        "currentPickerIndex": {
+          "type": "integer"
+        },
+        "currentPickerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "currentPickerName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "cardsSelectedCount": {
+          "type": "integer"
+        },
+        "totalCards": {
+          "type": "integer"
+        },
+        "cardCount": {
+          "type": "integer"
+        },
+        "takenCardIndices": {
+          "type": "array"
+        },
+        "selectedPlayerUids": {
+          "type": "array"
+        },
+        "ramUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ramName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "guessingStartedAt": {
+          "type": "integer"
+        },
+        "guessingDeadline": {
+          "type": "integer"
+        },
+        "guessUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "guessName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "resultCase": {
+          "type": "string",
+          "enum": ["ram_found_sita", "ram_wrong_guess", "ram_timeout"]
+        },
+        "sitaUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sitaName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "revealedAssignments": {
+          "type": "array"
+        },
+        "pointsAwarded": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roundId",
+        "roundNumber",
+        "state",
+        "pickingOrder",
+        "currentPickerIndex",
+        "cardsSelectedCount",
+        "totalCards",
+        "createdAt"
+      ]
+    },
+    "PrivateRole": {
+      "title": "PrivateRole",
+      "description": "Private character assignment readable strictly by the owning player UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "characterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "characterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "characterImage": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "specialRole": {
+          "type": "string",
+          "enum": ["RAM", "SITA", "ORDINARY"]
+        },
+        "points": {
+          "type": "integer"
+        },
+        "cardIndex": {
+          "type": "integer"
+        },
+        "revealedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "characterId",
+        "characterName",
+        "specialRole",
+        "points",
+        "cardIndex",
+        "revealedAt"
+      ]
+    },
+    "ServerSecret": {
+      "title": "ServerSecret",
+      "description": "Strictly server-only hidden deck mapping and RAM/SITA identities. Denied to all clients.",
+      "type": "object",
+      "properties": {
+        "deck": {
+          "type": "array"
+        },
+        "assignments": {
+          "type": "object"
+        },
+        "ramUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sitaUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "scored": {
+          "type": "boolean"
+        }
+      },
+      "required": ["deck", "assignments", "scored"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "Configurable Ramayana character definition managed via the Admin Panel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "accentColor": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "points": {
+          "type": "integer"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "specialRole": {
+          "type": "string",
+          "enum": ["RAM", "SITA", "ORDINARY"]
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "points",
+        "enabled",
+        "specialRole",
+        "mandatory"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry entry keyed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "super_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "GameSummary": {
+      "title": "GameSummary",
+      "description": "Completed or active game record for global leaderboard and admin history.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6
+        },
+        "hostName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "capacity": {
+          "type": "integer"
+        },
+        "totalRounds": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["playing", "ended"]
+        },
+        "winnerName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "winnerPoints": {
+          "type": "integer"
+        },
+        "standings": {
+          "type": "array"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomCode", "hostName", "capacity", "totalRounds", "status", "startedAt"]
+    },
+    "RoundHistory": {
+      "title": "RoundHistory",
+      "description": "Historical archive of a completed round under a game.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "roundNumber": {
+          "type": "integer"
+        },
+        "ramName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sitaName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "guessName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "resultCase": {
+          "type": "string",
+          "enum": ["ram_found_sita", "ram_wrong_guess", "ram_timeout"]
+        },
+        "revealedAssignments": {
+          "type": "array"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roundId", "roundNumber", "ramName", "sitaName", "resultCase", "completedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Admin audit trail recording sensitive operations.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "actorEmail", "action", "createdAt"]
+    },
+    "AdminSecret": {
+      "title": "AdminSecret",
+      "description": "Server-only salted passcode hash for optional in-game admin quick unlock. Inaccessible to clients.",
+      "type": "object",
+      "properties": {
+        "passcodeHash": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "passcodeSalt": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "In-game room chat message written strictly by the server after verifying room membership and sender identity.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "createdAtMs": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "replyTo": {
+          "type": "object",
+          "description": "Optional server-verified reference to the replied-to message within the same room."
+        }
+      },
+      "required": [
+        "id",
+        "roomCode",
+        "senderUid",
+        "senderName",
+        "text",
+        "createdAtMs",
+        "createdAt"
+      ]
+    },
+    "AudioSettings": {
+      "title": "AudioSettings",
+      "description": "Global Find Sita audio configuration metadata (no audio binaries or PII). Readable by signed-in clients for real-time sync; writable only by authenticated admin via server.",
+      "type": "object",
+      "properties": {
+        "masterEnabled": {
+          "type": "boolean"
+        },
+        "masterVolume": {
+          "type": "number"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "events": {
+          "type": "object",
+          "description": "Map of the 10 Find Sita audio event keys to their enabled flag, volume, filename, and safe audio URL."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["masterEnabled", "masterVolume", "version", "events", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Public room documents keyed by 6-character alphanumeric room code."
+    },
+    "/rooms/{roomId}/roomSecrets/{secretId}": {
+      "schema": { "$ref": "#/entities/RoomSecret" },
+      "description": "Server-only password hash and next-round manual assignment configuration."
+    },
+    "/rooms/{roomId}/players/{uid}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Public player roster and cumulative scores inside a room."
+    },
+    "/rooms/{roomId}/rounds/{roundId}": {
+      "schema": { "$ref": "#/entities/Round" },
+      "description": "Public round state for card selection, Ram announcement, guessing, and results."
+    },
+    "/rooms/{roomId}/rounds/{roundId}/privateRoles/{uid}": {
+      "schema": { "$ref": "#/entities/PrivateRole" },
+      "description": "Private character reveal document readable exclusively by its owning player UID."
+    },
+    "/rooms/{roomId}/rounds/{roundId}/serverSecrets/{secretId}": {
+      "schema": { "$ref": "#/entities/ServerSecret" },
+      "description": "Server-only secret deck and SITA/RAM assignments. Zero client access."
+    },
+    "/rooms/{roomId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Room-scoped in-game chat messages readable only by current room members and writable exclusively by the server."
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/Character" },
+      "description": "Configurable Ramayana character roster."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin accounts verified on backend and security rules."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameSummary" },
+      "description": "Game summaries for leaderboard and admin history."
+    },
+    "/games/{gameId}/roundHistory/{roundId}": {
+      "schema": { "$ref": "#/entities/RoundHistory" },
+      "description": "Completed round archive per game."
+    },
+    "/adminAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit logs."
+    },
+    "/adminSecrets/{secretId}": {
+      "schema": { "$ref": "#/entities/AdminSecret" },
+      "description": "Server-only admin passcode hashes. Zero client access."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AudioSettings" },
+      "description": "Global public game settings (such as audio configuration) readable by signed-in clients and writable strictly via server-side admin routes."
+    }
+  }
+}
