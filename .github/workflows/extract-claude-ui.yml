@@ -73,7 +73,7 @@ jobs:
               if item.name in (".git", ".github"):
                   continue
               destination = Path(item.name)
-              if destination.is_dir():
+              if item.is_dir():
                   shutil.copytree(item, destination, dirs_exist_ok=True)
               else:
                   shutil.copy2(item, destination)
