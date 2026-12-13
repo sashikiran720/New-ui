@@ -1,0 +1,95 @@
+
+name: Extract Claude UI ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Claude ZIP
+        run: |
+          python - <<'PY'
+          import zipfile
+          import os
+          import shutil
+          from pathlib import Path
+
+          archive = Path("claude-ui.zip")
+          if not archive.exists():
+              raise SystemExit("claude-ui.zip not found")
+
+          temp = Path("extracted")
+          temp.mkdir(exist_ok=True)
+
+          blocked = {
+              ".git", "node_modules", ".next",
+              "dist", "build", "__pycache__"
+          }
+
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  name = item.filename.replace("\\", "/")
+                  parts = Path(name).parts
+
+                  if not parts or name.startswith("/"):
+                      continue
+                  if any(p in ("..", ".") for p in parts):
+                      continue
+                  if any(p in blocked for p in parts):
+                      continue
+                  if any(p.lower().startswith(".env") for p in parts):
+                      continue
+                  if any("service-account" in p.lower() for p in parts):
+                      continue
+                  if any(p.lower().endswith(".pem") for p in parts):
+                      continue
+                  if any(p.lower().endswith(".key") for p in parts):
+                      continue
+
+                  destination = temp.joinpath(*parts)
+                  if item.is_dir():
+                      destination.mkdir(parents=True, exist_ok=True)
+                  else:
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(item) as src, open(destination, "wb") as dst:
+                          shutil.copyfileobj(src, dst)
+
+          entries = list(temp.iterdir())
+          if len(entries) == 1 and entries[0].is_dir():
+              source = entries[0]
+          else:
+              source = temp
+
+          for item in source.iterdir():
+              if item.name in (".git", ".github"):
+                  continue
+              destination = Path(item.name)
+              if destination.is_dir():
+                  shutil.copytree(item, destination, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, destination)
+
+          print("ZIP extracted successfully")
+          PY
+
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git reset -- claude-ui.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract Claude redesigned UI"
+            git push
+          else
+            echo "No changes to commit"
+          fi
